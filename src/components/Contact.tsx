@@ -86,7 +86,7 @@ export function Contact({ service, onServiceChange }: { service: string; onServi
           <h2 className="font-display text-4xl font-medium leading-tight tracking-[-0.04em] sm:text-5xl">{t("Let's find the right fit.")}</h2>
           <p className="mt-5 max-w-md leading-7 text-(--muted)">{t("Share a few details about what you're planning. We'll send your project information to our team.")}</p>
           <a className="mt-7 flex w-fit items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href={`tel:${PHONE_NUMBER}`}>{PHONE_DISPLAY} <Icon name="phone" className="h-4 w-4 text-(--accent)" /></a>
-          <a className="mt-4 inline-flex items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href="mailto:hello@oyealuminum.com">hello@oyealuminum.com <Icon name="arrow" className="h-4 w-4 text-(--accent)" /></a>
+          <a className="mt-4 inline-flex items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href="mailto:hello@oyealuminium.com">hello@oyealuminium.com <Icon name="arrow" className="h-4 w-4 text-(--accent)" /></a>
           <a className="mt-4 flex w-fit items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href={MAPS_URL} target="_blank" rel="noreferrer">{ADDRESS} <Icon name="pin" className="h-4 w-4 shrink-0 text-(--accent)" /></a>
           <SocialLinks />
         </div>
