@@ -1,21 +1,23 @@
 import { useState, type FormEvent } from "react";
-import { API_BASE_URL, INSTAGRAM_URL, PHONE_DISPLAY, PHONE_NUMBER, TIKTOK_URL, whatsappUrl } from "../config";
+import { ADDRESS, API_BASE_URL, INSTAGRAM_URL, MAPS_URL, PHONE_DISPLAY, PHONE_NUMBER, TIKTOK_URL, whatsappUrl } from "../config";
 import { NAV_LINKS, ROOFING, SERVICES } from "../data";
+import BrandIcon, { type Brand } from "./BrandIcon";
 import Icon from "./Icon";
 import { Logo } from "./Navbar";
 import { useLanguage } from "../i18n";
 
-const SOCIALS = [
+const SOCIALS: { name: string; icon: Brand; url: string }[] = [
   { name: "Instagram", icon: "instagram", url: INSTAGRAM_URL },
   { name: "TikTok", icon: "tiktok", url: TIKTOK_URL },
+  { name: "WhatsApp", icon: "whatsapp", url: whatsappUrl("Hello OYE Aluminum, I would like to ask about a project.") },
 ];
 
 function SocialLinks() {
   return (
     <div className="mt-4 flex gap-3">
       {SOCIALS.map((item) => (
-        <a key={item.name} href={item.url} target="_blank" rel="noreferrer" aria-label={`OYE Aluminum on ${item.name}`} className="flex h-11 w-11 items-center justify-center border border-(--line) text-(--ink) transition-colors hover:border-(--accent) hover:text-(--accent)">
-          <Icon name={item.icon} className="h-5 w-5" />
+        <a key={item.name} href={item.url} target="_blank" rel="noreferrer" aria-label={`OYE Aluminum on ${item.name}`} className="block transition-opacity hover:opacity-80">
+          <BrandIcon name={item.icon} className="h-11 w-11" />
         </a>
       ))}
     </div>
@@ -85,6 +87,7 @@ export function Contact({ service, onServiceChange }: { service: string; onServi
           <p className="mt-5 max-w-md leading-7 text-(--muted)">{t("Share a few details about what you're planning. We'll send your project information to our team.")}</p>
           <a className="mt-7 flex w-fit items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href={`tel:${PHONE_NUMBER}`}>{PHONE_DISPLAY} <Icon name="phone" className="h-4 w-4 text-(--accent)" /></a>
           <a className="mt-4 inline-flex items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href="mailto:hello@oyealuminum.com">hello@oyealuminum.com <Icon name="arrow" className="h-4 w-4 text-(--accent)" /></a>
+          <a className="mt-4 flex w-fit items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href={MAPS_URL} target="_blank" rel="noreferrer">{ADDRESS} <Icon name="pin" className="h-4 w-4 shrink-0 text-(--accent)" /></a>
           <SocialLinks />
         </div>
 
@@ -143,6 +146,7 @@ export function Footer() {
           <h4 className="mb-4 text-sm font-semibold">{t("Start a project")}</h4>
           <a href="#contact" className="text-sm text-(--muted) underline decoration-(--accent) underline-offset-4">{t("Get in touch")}</a>
           <a href={`tel:${PHONE_NUMBER}`} className="mt-2 block text-sm text-(--muted) transition-colors hover:text-(--accent)">{PHONE_DISPLAY}</a>
+          <a href={MAPS_URL} target="_blank" rel="noreferrer" className="mt-2 block max-w-48 text-sm leading-6 text-(--muted) transition-colors hover:text-(--accent)">{ADDRESS}</a>
           <SocialLinks />
         </div>
       </div>

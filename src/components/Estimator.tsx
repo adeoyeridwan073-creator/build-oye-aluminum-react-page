@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { API_BASE_URL, whatsappUrl } from "../config";
 import { ALUMINIUM_PRODUCTS, FINISHES, ROOFING, type CalculatorType, type RoofingProduct } from "../data";
 import { ALUMINIUM_RATES, LABOUR_OVERHEAD_RATE, PROFIT_RATE, ROOFING_RATES, ROOFING_WASTAGE_RATE, type Gauge, type Grade } from "../prices";
-import Icon from "./Icon";
+import BrandIcon from "./BrandIcon";
 
 const GAUGES: Gauge[] = ["0.40", "0.45", "0.50", "0.55", "0.60", "0.70"];
 
@@ -182,7 +182,7 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
         {isSending ? "Sending quote..." : quoteStatus === "sent" ? "Quote request sent" : "Send quote request"}
       </button>
       <a href={whatsappUrl(quoteMessage)} target="_blank" rel="noreferrer" style={{ color: "#fff" }} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#0b7a4b] font-semibold transition-colors hover:bg-[#08623c]">
-        <Icon name="whatsapp" className="h-5 w-5" /> Send on WhatsApp
+        <BrandIcon name="whatsapp" className="h-7 w-7" /> Send on WhatsApp
       </a>
       {quoteStatus === "sent" && (
         <p role="status" className="rounded-xl bg-white p-3 text-center text-sm">Thank you. We will call you on {customerPhone.trim()}.</p>
