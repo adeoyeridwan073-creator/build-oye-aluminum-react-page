@@ -14,6 +14,8 @@ export const IMAGES = {
 export const NAV_LINKS = [
   { label: "Services", href: "#services" },
   { label: "Products", href: "#products" },
+  { label: "Roofing", href: "#roofing" },
+  { label: "Estimate", href: "#estimate" },
   { label: "Approach", href: "#approach" },
   { label: "Contact", href: "#contact" },
 ];
@@ -27,7 +29,24 @@ export const SERVICES = [
   { icon: "tool", title: "Custom Fabrication", text: "Bespoke aluminium components developed around your drawings, dimensions and finish requirements." },
 ];
 
+export type CalculatorType = "Aluminium systems" | "Roofing sheets";
+export type RoofingProduct = "Longspan" | "Steptiles" | "Metrocopo";
+
+export const ROOFING: { name: RoofingProduct; text: string }[] = [
+  { name: "Longspan", text: "Long, continuous sheets with fewer joins. A simple, clean look for homes, shops and warehouses." },
+  { name: "Steptiles", text: "Sheets pressed into steps, giving the look of roof tiles without the weight." },
+  { name: "Metrocopo", text: "A deeper, shaped tile profile for a more decorative roof." },
+];
+
 export type Category = "All" | "Windows" | "Doors" | "Facades" | "Railings";
+
+// The contact form option chosen when someone enquires about a product.
+export const CATEGORY_SERVICE: Record<Exclude<Category, "All">, string> = {
+  Windows: "Aluminium Windows",
+  Doors: "Doors & Entrances",
+  Facades: "Curtain Walls & Facades",
+  Railings: "Railings & Balustrades",
+};
 
 export const PRODUCTS: { name: string; category: Exclude<Category, "All">; img: string; specs: string[]; price: string }[] = [
   { name: "Sliding Windows", category: "Windows", img: IMAGES.room1, specs: ["Sliding", "Made to measure"], price: "" },

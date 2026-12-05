@@ -1,12 +1,11 @@
-import { useMemo, useState } from "react";
-import { FINISHES, PRODUCT_RATES } from "../data";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { API_BASE_URL, whatsappUrl } from "../config";
+import { FINISHES, PRODUCT_RATES, ROOFING, type CalculatorType, type RoofingProduct } from "../data";
+import Icon from "./Icon";
 
-type CalculatorType = "Aluminium systems" | "Roofing sheets";
-type RoofingProduct = "Longspan" | "Steptiles" | "Metrocopo";
 type Gauge = "0.40" | "0.45" | "0.50" | "0.55" | "0.60" | "0.70";
 type Grade = "Market" | "Caliper";
 
-const ROOFING_PRODUCTS: RoofingProduct[] = ["Longspan", "Steptiles", "Metrocopo"];
 const GAUGES: Gauge[] = ["0.40", "0.45", "0.50", "0.55", "0.60", "0.70"];
 
 // Update these sample Lagos market rates when you receive current supplier prices.
@@ -16,20 +15,19 @@ const ROOFING_MARKET_RATES: Partial<Record<Gauge, number>> = {
   "0.45": 6200,
   "0.50": 6800,
   "0.55": 8100,
-  // Add verified rates for "0.60" and "0.70" to enable those gauges.
+  // Add verified rates for "0.60" and "0.70" to show prices for those gauges.
 };
 
 const CALIPER_MULTIPLIER = 1.7;
 const ROOFING_WASTAGE_RATE = 0.12;
 const LABOUR_OVERHEAD_RATE = 0.25;
 const PROFIT_RATE = 0.25;
-const WHATSAPP_NUMBER = "2349016486105";
 const DIMENSION_MIN_MM = 500;
 const DIMENSION_MAX_MM = 15000;
 const DIMENSION_STEP_MM = 100;
 const MILLIMETRES_PER_METRE = 1000;
 const ALUMINIUM_WASTAGE_RATE = 0.1;
-const QUOTE_API_URL = `${(import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "")}/api/quotes/`;
+const QUOTE_API_URL = `${API_BASE_URL}/api/quotes/`;
 
 const formatNaira = (amount: number) =>
   amount.toLocaleString("en-NG", {
@@ -38,9 +36,14 @@ const formatNaira = (amount: number) =>
     maximumFractionDigits: 0,
   });
 
-export default function Estimator() {
-  const [calculatorType, setCalculatorType] = useState<CalculatorType>("Aluminium systems");
+type Props = {
+  calculatorType: CalculatorType;
+  onCalculatorTypeChange: (type: CalculatorType) => void;
+  roofProduct: RoofingProduct;
+  onRoofProductChange: (product: RoofingProduct) => void;
+};
 
+export default function Estimator({ calculatorType, onCalculatorTypeChange, roofProduct, onRoofProductChange }: Props) {
   // Aluminium rates are indicative Nigeria market budgets in NGN.
   const [product, setProduct] = useState(Object.keys(PRODUCT_RATES)[0]);
   const [width, setWidth] = useState(1500);
@@ -50,13 +53,16 @@ export default function Estimator() {
   const [install, setInstall] = useState(true);
 
   // Roofing estimator state.
-  const [roofProduct, setRoofProduct] = useState<RoofingProduct>("Longspan");
   const [gauge, setGauge] = useState<Gauge>("0.40");
   const [grade, setGrade] = useState<Grade>("Market");
   const [roofArea, setRoofArea] = useState("100");
   const [colourCoated, setColourCoated] = useState(false);
-  const [quoteStatus, setQuoteStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [quoteError, setQuoteError] = useState("");
+
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  // Remembers which quote was sent, so changing any option allows a new request.
+  const [submission, setSubmission] = useState<{ message: string; status: "sending" | "sent" | "error" } | null>(null);
 
   const isRail = product.includes("per m");
   const isSlidingWindow = product === "Sliding Window";
@@ -97,20 +103,25 @@ export default function Estimator() {
     const material = baseMaterial + wastage;
     const labourOverhead = material * LABOUR_OVERHEAD_RATE;
     const profit = (material + labourOverhead) * PROFIT_RATE;
+    const total = material + labourOverhead + profit;
 
     return {
-      unitRate: roofUnitRate,
-      baseMaterial,
-      wastage,
+      // Customers see a single service figure, never the overhead and profit split.
       material,
-      labourOverhead,
-      profit,
-      total: material + labourOverhead + profit,
+      service: total - material,
+      total,
     };
   }, [roofAreaValue, roofUnitRate]);
 
+  const customerLines = [
+    ...(customerName.trim() ? [`Name: ${customerName.trim()}`] : []),
+    ...(customerPhone.trim() ? [`Phone: ${customerPhone.trim()}`] : []),
+    ...(customerEmail.trim() ? [`Email: ${customerEmail.trim()}`] : []),
+  ];
+
   const aluminiumQuoteMessage = [
     "Hello, I would like an exact aluminium quote.",
+    ...customerLines,
     `Product: ${product}`,
     ...(!isRail ? [`Dimensions per item: ${width} mm × ${height} mm`] : []),
     `${isRail ? "Total length" : "Quantity"}: ${isRail ? `${aluminiumEstimate.area.toFixed(2)} m` : qty}`,
@@ -119,10 +130,10 @@ export default function Estimator() {
     `Installation: ${install ? "Included" : "Supply only"}`,
     `Estimated total: ${formatNaira(aluminiumEstimate.total)}`,
   ].join("\n");
-  const aluminiumWhatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(aluminiumQuoteMessage)}`;
 
   const roofingQuoteMessage = [
     "Hello, I would like an exact roofing quote.",
+    ...customerLines,
     `Product: ${roofProduct}`,
     `Gauge: ${gauge} mm`,
     `Grade: ${grade}`,
@@ -130,14 +141,19 @@ export default function Estimator() {
     `Colour-coated: ${colourCoated ? "Yes" : "No"}`,
     roofingEstimate ? `Estimated total: ${formatNaira(roofingEstimate.total)}` : "Please confirm pricing.",
   ].join("\n");
-  const roofingWhatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(roofingQuoteMessage)}`;
 
-  const sendQuoteToBackend = async () => {
-    setQuoteStatus("sending");
-    setQuoteError("");
+  const quoteMessage = calculatorType === "Aluminium systems" ? aluminiumQuoteMessage : roofingQuoteMessage;
+  const isSending = submission?.status === "sending";
+  const quoteStatus = submission?.message === quoteMessage ? submission.status : "idle";
 
+  const sendQuote = async (event: FormEvent) => {
+    event.preventDefault();
+    setSubmission({ message: quoteMessage, status: "sending" });
+
+    const customer = { name: customerName.trim(), number: customerPhone.trim(), email: customerEmail.trim() };
     const payload = calculatorType === "Aluminium systems"
       ? {
+          ...customer,
           estimator_type: "aluminium",
           product,
           width_mm: width,
@@ -150,11 +166,12 @@ export default function Estimator() {
           quote_message: aluminiumQuoteMessage,
         }
       : {
+          ...customer,
           estimator_type: "roofing",
           product: roofProduct,
-          gauge_mm: Number(gauge),
+          gauge_mm: gauge, // The API expects the exact text, e.g. "0.40".
           grade,
-          area_m2: roofAreaValue,
+          area_m2: Number(roofAreaValue.toFixed(2)),
           colour_coated: colourCoated,
           estimated_total_ngn: roofingEstimate ? Math.round(roofingEstimate.total) : null,
           quote_message: roofingQuoteMessage,
@@ -167,47 +184,49 @@ export default function Estimator() {
         body: JSON.stringify(payload),
       });
 
-      if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(detail || `Quote request failed (${response.status}).`);
-      }
+      // A page that isn't our API can answer "200 OK" with HTML, so only JSON counts as delivered.
+      await response.json();
+      if (!response.ok) throw new Error(`Quote request failed (${response.status}).`);
 
-      setQuoteStatus("sent");
+      setSubmission({ message: quoteMessage, status: "sent" });
     } catch (error) {
-      setQuoteStatus("error");
-      setQuoteError(error instanceof Error ? error.message : "Unable to send the quote.");
+      console.error(error);
+      setSubmission({ message: quoteMessage, status: "error" });
     }
   };
 
-  const quoteAction = (whatsappUrl: string, enabled: boolean) => (
-    <div className="relative mt-8 space-y-3">
+  const quoteInput = "mt-1.5 min-h-12 w-full rounded-xl border border-slate-900/30 bg-white px-4 text-base font-normal text-slate-900 placeholder:text-slate-500";
+  const quoteForm = (
+    <form onSubmit={sendQuote} className="relative mt-8 space-y-3">
+      <label className="block text-sm font-semibold">
+        Your name
+        <input required pattern=".*\S.*" title="Enter your name" autoComplete="name" value={customerName} onChange={(event) => setCustomerName(event.target.value)} className={quoteInput} />
+      </label>
+      <label className="block text-sm font-semibold">
+        Phone number
+        <input required type="tel" pattern="[0-9+\(\) \-]{7,20}" title="Enter a phone number we can call, for example 0801 234 5678" autoComplete="tel" placeholder="0801 234 5678" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} className={quoteInput} />
+      </label>
+      <label className="block text-sm font-semibold">
+        Email address
+        <input required type="email" autoComplete="email" placeholder="you@example.com" value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} className={quoteInput} />
+      </label>
       <button
-        type="button"
-        onClick={sendQuoteToBackend}
-        disabled={!enabled || quoteStatus === "sending"}
+        type="submit"
+        disabled={isSending || quoteStatus === "sent"}
         className="block min-h-14 w-full rounded-full bg-slate-950 py-4 text-center font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {quoteStatus === "sending" ? "Sending quote..." : quoteStatus === "sent" ? "Quote sent successfully" : "Send quote request"}
+        {isSending ? "Sending quote..." : quoteStatus === "sent" ? "Quote request sent" : "Send quote request"}
       </button>
+      <a href={whatsappUrl(quoteMessage)} target="_blank" rel="noreferrer" style={{ color: "#fff" }} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#0b7a4b] font-semibold transition-colors hover:bg-[#08623c]">
+        <Icon name="whatsapp" className="h-5 w-5" /> Send on WhatsApp
+      </a>
       {quoteStatus === "sent" && (
-        <p role="status" className="text-center text-xs text-slate-800">
-          Your quote was sent to our team. You can also{" "}
-          <a href={whatsappUrl} target="_blank" rel="noreferrer" className="font-bold underline">
-            open WhatsApp
-          </a>
-          .
-        </p>
+        <p role="status" className="rounded-xl bg-white p-3 text-center text-sm">Thank you. We will call you on {customerPhone.trim()}.</p>
       )}
       {quoteStatus === "error" && (
-        <p role="alert" className="text-center text-xs text-red-900">
-          {quoteError}{" "}
-          <a href={whatsappUrl} target="_blank" rel="noreferrer" className="font-bold underline">
-            Try WhatsApp instead
-          </a>
-          .
-        </p>
+        <p role="alert" className="rounded-xl bg-white p-3 text-center text-sm text-red-900">We could not send your request. Please use the WhatsApp button above.</p>
       )}
-    </div>
+    </form>
   );
 
   return (
@@ -224,7 +243,7 @@ export default function Estimator() {
             <button
               key={type}
               type="button"
-              onClick={() => setCalculatorType(type)}
+              onClick={() => onCalculatorTypeChange(type)}
               aria-pressed={calculatorType === type}
               className={`min-h-12 rounded-full border px-5 py-3 text-sm font-semibold transition-colors ${
                 calculatorType === type
@@ -333,8 +352,8 @@ export default function Estimator() {
                 ["Finish", finish],
                 ["Installation", install ? "Included" : "Supply only"],
               ]}
-              note={isSlidingWindow ? "Profile length uses the outer frame perimeter plus 5% cutting allowance. Final cut planning may change material usage." : "Indicative Nigeria budget rate in NGN. Confirm profile, glass, hardware, transport, VAT and site conditions before quoting."}
-              action={quoteAction(aluminiumWhatsappUrl, true)}
+              note={isSlidingWindow ? "Profile length uses the outer frame perimeter plus 5% cutting allowance. Final cut planning may change material usage." : "Indicative Nigeria budget rate in NGN. The final quote depends on profile, glass, hardware, transport, VAT and site conditions."}
+              action={quoteForm}
             />
           </div>
         ) : (
@@ -343,8 +362,8 @@ export default function Estimator() {
               <fieldset>
                 <legend className="text-sm font-semibold text-slate-300">Roofing product</legend>
                 <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  {ROOFING_PRODUCTS.map((item) => (
-                    <ChoiceButton key={item} selected={roofProduct === item} onClick={() => setRoofProduct(item)}>{item}</ChoiceButton>
+                  {ROOFING.map(({ name: item }) => (
+                    <ChoiceButton key={item} selected={roofProduct === item} onClick={() => onRoofProductChange(item)}>{item}</ChoiceButton>
                   ))}
                 </div>
               </fieldset>
@@ -358,10 +377,9 @@ export default function Estimator() {
                       <ChoiceButton
                         key={item}
                         selected={gauge === item}
-                        disabled={!available}
                         onClick={() => setGauge(item)}
                       >
-                        {`${item} mm${available ? "" : " · rate needed"}`}
+                        {`${item} mm${available ? "" : " · price on request"}`}
                       </ChoiceButton>
                     );
                   })}
@@ -372,7 +390,7 @@ export default function Estimator() {
                 <legend className="text-sm font-semibold text-slate-300">Grade</legend>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <ChoiceButton selected={grade === "Market"} onClick={() => setGrade("Market")}>Market</ChoiceButton>
-                  <ChoiceButton selected={grade === "Caliper"} onClick={() => setGrade("Caliper")}>Caliper (+70% estimate)</ChoiceButton>
+                  <ChoiceButton selected={grade === "Caliper"} onClick={() => setGrade("Caliper")}>Caliper</ChoiceButton>
                 </div>
               </fieldset>
 
@@ -396,7 +414,7 @@ export default function Estimator() {
                   Colour-coated sheets
                 </label>
                 <p className="ml-8 text-xs leading-5 text-slate-400">
-                  Included in the quote request; no additional charge is assumed because a coating rate was not provided.
+                  Not included in this estimate. We will confirm the price in your quote.
                 </p>
               </div>
             </div>
@@ -408,21 +426,15 @@ export default function Estimator() {
                 ["Product / grade", `${roofProduct} · ${grade}`],
                 ["Gauge", `${gauge} mm`],
                 ["Roof area", `${roofAreaValue.toLocaleString("en-NG")} m²`],
-                ["Rate per m²", formatNaira(roofingEstimate.unitRate)],
-                ["Base material", formatNaira(roofingEstimate.baseMaterial)],
-                ["Wastage (12%)", formatNaira(roofingEstimate.wastage)],
-                ["Material incl. wastage", formatNaira(roofingEstimate.material)],
-                ["Labour + overhead (25%)", formatNaira(roofingEstimate.labourOverhead)],
-                ["Profit (25%)", formatNaira(roofingEstimate.profit)],
+                ["Materials incl. wastage", formatNaira(roofingEstimate.material)],
+                ["Labour and service", formatNaira(roofingEstimate.service)],
               ] : []}
               note={roofingEstimate
                 ? "Indicative Nigeria market rates. Supplier prices, product, site conditions and final measurements may change the quote."
                 : roofUnitRate === undefined
-                  ? `A verified Market rate for ${gauge} mm has not been added. Add it to ROOFING_MARKET_RATES to enable this gauge.`
+                  ? `The ${gauge} mm gauge is priced on request. Send us your details and we will confirm the price.`
                   : "Enter a roof area greater than zero to calculate an estimate."}
-              action={roofingEstimate
-                ? quoteAction(roofingWhatsappUrl, true)
-                : <a href="#contact" className="relative mt-8 block rounded-full bg-slate-950 py-4 text-center font-semibold text-white transition-colors hover:bg-slate-800">Request Exact Quote</a>}
+              action={roofAreaValue > 0 ? quoteForm : null}
             />
           </div>
         )}
@@ -434,21 +446,18 @@ export default function Estimator() {
 function ChoiceButton({
   children,
   selected,
-  disabled = false,
   onClick,
 }: {
   children: string;
   selected: boolean;
-  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      disabled={disabled}
       onClick={onClick}
       aria-pressed={selected}
-      className={`min-h-12 rounded-xl border px-3 py-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+      className={`min-h-12 rounded-xl border px-3 py-3 text-sm font-medium transition-colors ${
         selected
           ? "border-sky-400 bg-sky-400/10 text-white"
           : "border-white/10 text-white hover:border-white/30"
@@ -470,7 +479,7 @@ function EstimateCard({
   total?: string;
   rows: [string, string][];
   note: string;
-  action?: React.ReactNode;
+  action: ReactNode;
 }) {
   return (
     <div className="relative flex flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-slate-200 via-slate-400 to-slate-600 p-6 text-slate-900 sm:p-8 lg:col-span-2">
@@ -490,11 +499,7 @@ function EstimateCard({
           </p>
         )}
       </div>
-      {action ?? (
-        <a href="#contact" className="relative mt-8 rounded-full bg-slate-950 py-4 text-center font-semibold text-white transition-colors hover:bg-slate-800">
-          Book a free site visit
-        </a>
-      )}
+      {action}
       {total && <p className="relative mt-3 text-center text-xs text-slate-800">{note}</p>}
     </div>
   );

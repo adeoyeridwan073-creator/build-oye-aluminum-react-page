@@ -31,7 +31,7 @@ export default function Navbar() {
     >
       <nav className="max-w-7xl mx-auto px-5 flex items-center justify-between">
         <Logo />
-        <ul className="hidden items-center gap-8 lg:flex">
+        <ul className="hidden items-center gap-8 xl:flex">
           {NAV_LINKS.map((l) => (
             <li key={l.href}>
               <a href={l.href} className="relative text-sm font-medium text-(--muted) transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-0 after:bg-(--accent) after:transition-all hover:text-(--ink) hover:after:w-full">
@@ -40,18 +40,18 @@ export default function Navbar() {
             </li>
           ))}
         </ul>
-        <div className="hidden items-center gap-4 lg:flex">
+        <div className="hidden items-center gap-4 xl:flex">
           <LanguageSelect value={language} onChange={setLanguage} />
-          <a href="#contact" className="inline-flex items-center gap-2 bg-(--accent) px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#963d2a]">
+          <a href="#contact" style={{ color: "#fff" }} className="inline-flex items-center gap-2 bg-(--accent) px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#963d2a]">
             {t("Get a Quote")} <Icon name="arrow" className="w-4 h-4" />
           </a>
         </div>
-        <button className="min-h-11 min-w-11 text-(--ink) lg:hidden" onClick={() => setOpen(!open)} aria-label={open ? "Close navigation menu" : "Open navigation menu"} aria-expanded={open} aria-controls="mobile-navigation">
+        <button className="min-h-11 min-w-11 text-(--ink) xl:hidden" onClick={() => setOpen(!open)} aria-label={open ? "Close navigation menu" : "Open navigation menu"} aria-expanded={open} aria-controls="mobile-navigation">
           <Icon name={open ? "close" : "menu"} />
         </button>
       </nav>
       {open && (
-        <ul id="mobile-navigation" className="mx-auto flex max-w-7xl flex-col gap-1 px-5 pb-6 pt-4 lg:hidden">
+        <ul id="mobile-navigation" className="mx-auto flex max-w-7xl flex-col gap-1 px-5 pb-6 pt-4 xl:hidden">
           {NAV_LINKS.map((l) => (
             <li key={l.href}>
               <a href={l.href} onClick={() => setOpen(false)} className="block border-b border-(--line) py-3 text-(--ink)">
@@ -61,7 +61,7 @@ export default function Navbar() {
           ))}
           <div className="mt-4 flex items-center justify-between gap-4">
             <LanguageSelect value={language} onChange={setLanguage} />
-            <a href="#contact" onClick={() => setOpen(false)} className="bg-(--accent) px-5 py-3 text-center text-sm font-semibold text-white">
+            <a href="#contact" onClick={() => setOpen(false)} style={{ color: "#fff" }} className="bg-(--accent) px-5 py-3 text-center text-sm font-semibold text-white">
             {t("Get a Quote")}
           </a>
           </div>

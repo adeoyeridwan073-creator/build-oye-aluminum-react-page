@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { NAV_LINKS, SERVICES } from "../data";
+import { API_BASE_URL, INSTAGRAM_URL, PHONE_DISPLAY, PHONE_NUMBER, whatsappUrl } from "../config";
+import { NAV_LINKS, ROOFING, SERVICES } from "../data";
 import Icon from "./Icon";
 import { Logo } from "./Navbar";
 import { useLanguage } from "../i18n";
 
-export function Contact() {
+export function Contact({ service, onServiceChange }: { service: string; onServiceChange: (service: string) => void }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionStatus, setSubmissionStatus] = useState("");
+  const [fallbackUrl, setFallbackUrl] = useState("");
   const { t } = useLanguage();
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -15,10 +17,11 @@ export function Contact() {
     const data = new FormData(form);
     setIsSubmitting(true);
     setSubmissionStatus("");
+    setFallbackUrl("");
 
     try {
       const response = await fetch(
-        `${(import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "")}/api/messages/`,
+        `${API_BASE_URL}/api/messages/`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -31,20 +34,24 @@ export function Contact() {
           }),
         },
       );
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "We could not send your message. Please try again.");
-      }
+      // A page that isn't our API can answer "200 OK" with HTML, so only JSON counts as delivered.
+      await response.json();
+      if (!response.ok) throw new Error(`Message request failed (${response.status}).`);
 
       form.reset();
+      onServiceChange("");
       setSubmissionStatus(t("Your message has been sent. We'll be in touch soon."));
     } catch (error) {
-      setSubmissionStatus(
-        error instanceof Error
-          ? error.message
-          : t("We could not send your message. Please try again."),
-      );
+      console.error(error);
+      setSubmissionStatus(t("We could not send your message. Please try again."));
+      setFallbackUrl(whatsappUrl([
+        "Hello, I would like to ask about a project.",
+        `Name: ${data.get("name")}`,
+        `Phone: ${data.get("phone")}`,
+        `Email: ${data.get("email")}`,
+        `Service: ${data.get("service")}`,
+        ...(data.get("message") ? [`Details: ${data.get("message")}`] : []),
+      ].join("\n")));
     } finally {
       setIsSubmitting(false);
     }
@@ -59,7 +66,9 @@ export function Contact() {
           <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-(--accent)">{t("Your project, next")}</p>
           <h2 className="font-display text-4xl font-medium leading-tight tracking-[-0.04em] sm:text-5xl">{t("Let's find the right fit.")}</h2>
           <p className="mt-5 max-w-md leading-7 text-(--muted)">{t("Share a few details about what you're planning. We'll send your project information to our team.")}</p>
-          <a className="mt-7 inline-flex items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href="mailto:hello@oyealuminum.com">hello@oyealuminum.com <Icon name="arrow" className="h-4 w-4 text-(--accent)" /></a>
+          <a className="mt-7 flex w-fit items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href={`tel:${PHONE_NUMBER}`}>{PHONE_DISPLAY} <Icon name="phone" className="h-4 w-4 text-(--accent)" /></a>
+          <a className="mt-4 inline-flex items-center gap-3 text-sm font-semibold text-(--ink) underline decoration-(--accent) underline-offset-4" href="mailto:hello@oyealuminum.com">hello@oyealuminum.com <Icon name="arrow" className="h-4 w-4 text-(--accent)" /></a>
+          <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="OYE Aluminum on Instagram" className="mt-4 flex h-11 w-11 items-center justify-center border border-(--line) text-(--ink) transition-colors hover:border-(--accent) hover:text-(--accent)"><Icon name="instagram" className="h-5 w-5" /></a>
         </div>
 
         <div className="border-t border-(--line) pt-6">
@@ -74,24 +83,22 @@ export function Contact() {
               <input name="email" required type="email" autoComplete="email" placeholder="you@example.com" className={input} />
             </label>
             <label className="grid gap-2 text-sm font-semibold sm:col-span-2">{t("What are you looking for?")}
-              <select name="service" defaultValue="" required className={input}>
+              <select name="service" value={service} onChange={(event) => onServiceChange(event.target.value)} required className={input}>
                 <option value="" disabled>{t("Select a service")}</option>
                 {SERVICES.map((service) => <option key={service.title} value={service.title}>{t(service.title)}</option>)}
                 <optgroup label="Roofing products">
-                  <option value="Longspan">Longspan</option>
-                  <option value="Steptiles">Steptiles</option>
-                  <option value="Metrocopo">Metrocopo</option>
+                  {ROOFING.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
                 </optgroup>
               </select>
             </label>
             <label className="grid gap-2 text-sm font-semibold sm:col-span-2">{t("A little about your project")} <span className="font-normal text-(--muted)">{t("(optional)")}</span>
               <textarea name="message" rows={4} placeholder={t("Project type, dimensions, location or timing")} className={`${input} resize-y`} />
             </label>
-            <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-3 bg-(--accent) px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#963d2a] sm:col-span-2 sm:justify-self-start">
+            <button type="submit" disabled={isSubmitting} className="disabled:cursor-not-allowed disabled:opacity-60 inline-flex min-h-12 items-center justify-center gap-3 bg-(--accent) px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#963d2a] sm:col-span-2 sm:justify-self-start">
               {isSubmitting ? t("Sending...") : t("Send message")} <Icon name="arrow" className="h-4 w-4" />
             </button>
           </form>
-          {submissionStatus && <p role="status" aria-live="polite" className="mt-4 text-sm leading-6 text-(--muted)">{submissionStatus}</p>}
+          {submissionStatus && <p role="status" aria-live="polite" className="mt-4 text-sm leading-6 text-(--muted)">{submissionStatus}{fallbackUrl && <>{" "}<a href={fallbackUrl} target="_blank" rel="noreferrer" className="font-semibold text-(--ink) underline">{t("Send it on WhatsApp instead")}</a></>}</p>}
         </div>
       </div>
     </section>
@@ -118,9 +125,11 @@ export function Footer() {
         <div>
           <h4 className="mb-4 text-sm font-semibold">{t("Start a project")}</h4>
           <a href="#contact" className="text-sm text-(--muted) underline decoration-(--accent) underline-offset-4">{t("Get in touch")}</a>
+          <a href={`tel:${PHONE_NUMBER}`} className="mt-2 block text-sm text-(--muted) transition-colors hover:text-(--accent)">{PHONE_DISPLAY}</a>
+          <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="OYE Aluminum on Instagram" className="mt-4 flex h-11 w-11 items-center justify-center border border-(--line) text-(--ink) transition-colors hover:border-(--accent) hover:text-(--accent)"><Icon name="instagram" className="h-5 w-5" /></a>
         </div>
       </div>
-      <div className="border-t border-(--line) px-5 py-5 text-sm text-(--muted) sm:px-8 lg:px-12">
+      <div className="border-t border-(--line) px-5 py-5 md:pb-24 text-sm text-(--muted) sm:px-8 lg:px-12">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:justify-between"><span>© {new Date().getFullYear()} OYE Aluminum</span><span>{t("Made for lasting everyday use.")}</span></div>
       </div>
     </footer>

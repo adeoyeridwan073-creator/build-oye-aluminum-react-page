@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { IMAGES, PROCESS, PRODUCTS, SERVICES, type Category } from "../data";
+import { CATEGORY_SERVICE, IMAGES, PROCESS, PRODUCTS, SERVICES, type Category } from "../data";
 import Icon from "./Icon";
 import Reveal from "./Reveal";
 import { useLanguage } from "../i18n";
 
 const CATEGORIES: Category[] = ["All", "Windows", "Doors", "Facades", "Railings"];
 
-export function Services() {
+export function Services({ onEnquire }: { onEnquire: (service: string) => void }) {
   const { t } = useLanguage();
   return (
     <section id="services" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
@@ -20,7 +20,7 @@ export function Services() {
         <div className="border-t border-(--line)">
           {SERVICES.map((service, index) => (
             <Reveal key={service.title}>
-              <a href="#contact" className="group grid grid-cols-[2.5rem_1fr_auto] items-center gap-4 border-b border-(--line) py-5 transition-colors hover:bg-[#eeede7] sm:grid-cols-[3rem_1fr_auto] sm:gap-6 sm:py-6">
+              <a href="#contact" onClick={() => onEnquire(service.title)} className="group grid grid-cols-[2.5rem_1fr_auto] items-center gap-4 border-b border-(--line) py-5 transition-colors hover:bg-[#eeede7] sm:grid-cols-[3rem_1fr_auto] sm:gap-6 sm:py-6">
                 <span className="font-display text-xs text-(--accent)">0{index + 1}</span>
                 <span>
                   <span className="block font-display text-lg font-semibold tracking-tight sm:text-xl">{t(service.title)}</span>
@@ -36,7 +36,7 @@ export function Services() {
   );
 }
 
-export function Products() {
+export function Products({ onEnquire }: { onEnquire: (service: string) => void }) {
   const [category, setCategory] = useState<Category>("All");
   const { t } = useLanguage();
   const products = category === "All" ? PRODUCTS : PRODUCTS.filter((product) => product.category === category);
@@ -64,7 +64,7 @@ export function Products() {
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((product, index) => (
             <article key={product.name} className={`${index === 0 && products.length > 2 ? "sm:row-span-2" : ""} group flex flex-col`}>
-              <a href="#contact" aria-label={`${t("Ask about a product")}: ${t(product.name)}`} className={`relative block min-h-64 flex-1 overflow-hidden bg-[#d8dcd5] ${index === 0 && products.length > 2 ? "sm:min-h-136" : "sm:min-h-64"}`}>
+              <a href="#contact" onClick={() => onEnquire(CATEGORY_SERVICE[product.category])} aria-label={`${t("Ask about a product")}: ${t(product.name)}`} className={`relative block min-h-64 flex-1 overflow-hidden bg-[#d8dcd5] ${index === 0 && products.length > 2 ? "sm:min-h-136" : "sm:min-h-64"}`}>
                 <img src={product.img} alt={`${product.category} aluminium system in a contemporary interior`} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
                 <span className="absolute left-4 top-4 bg-(--paper) px-3 py-1.5 text-xs font-semibold text-(--ink)">{t(product.category)}</span>
                 <span className="absolute bottom-4 right-4 grid h-10 w-10 place-items-center bg-(--paper) text-(--ink) transition-colors group-hover:bg-(--accent) group-hover:text-white"><Icon name="arrow" className="h-4 w-4" /></span>
@@ -74,7 +74,7 @@ export function Products() {
                   <h3 className="font-display text-lg font-semibold tracking-tight">{t(product.name)}</h3>
                   <p className="mt-1 text-sm text-(--muted)">{product.specs.slice(0, 2).map(t).join(" · ")}</p>
                 </div>
-                <a href="#contact" className="shrink-0 pt-1 text-xs font-semibold text-(--accent)">{t("Enquire")}</a>
+                <a href="#contact" onClick={() => onEnquire(CATEGORY_SERVICE[product.category])} className="shrink-0 pt-1 text-xs font-semibold text-(--accent)">{t("Enquire")}</a>
               </div>
             </article>
           ))}
