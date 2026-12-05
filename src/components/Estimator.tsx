@@ -1,32 +1,16 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { API_BASE_URL, whatsappUrl } from "../config";
-import { FINISHES, PRODUCT_RATES, ROOFING, type CalculatorType, type RoofingProduct } from "../data";
+import { ALUMINIUM_PRODUCTS, FINISHES, ROOFING, type CalculatorType, type RoofingProduct } from "../data";
+import { ALUMINIUM_RATES, LABOUR_OVERHEAD_RATE, PROFIT_RATE, ROOFING_RATES, ROOFING_WASTAGE_RATE, type Gauge, type Grade } from "../prices";
 import Icon from "./Icon";
-
-type Gauge = "0.40" | "0.45" | "0.50" | "0.55" | "0.60" | "0.70";
-type Grade = "Market" | "Caliper";
 
 const GAUGES: Gauge[] = ["0.40", "0.45", "0.50", "0.55", "0.60", "0.70"];
 
-// Update these sample Lagos market rates when you receive current supplier prices.
-// The supplied rates are reused for all roofing products as temporary estimates.
-const ROOFING_MARKET_RATES: Partial<Record<Gauge, number>> = {
-  "0.40": 5600,
-  "0.45": 6200,
-  "0.50": 6800,
-  "0.55": 8100,
-  // Add verified rates for "0.60" and "0.70" to show prices for those gauges.
-};
-
-const CALIPER_MULTIPLIER = 1.7;
-const ROOFING_WASTAGE_RATE = 0.12;
-const LABOUR_OVERHEAD_RATE = 0.25;
-const PROFIT_RATE = 0.25;
+const ESTIMATE_NOTE = "Estimate only, final price after measurement.";
 const DIMENSION_MIN_MM = 500;
 const DIMENSION_MAX_MM = 15000;
 const DIMENSION_STEP_MM = 100;
 const MILLIMETRES_PER_METRE = 1000;
-const ALUMINIUM_WASTAGE_RATE = 0.1;
 const QUOTE_API_URL = `${API_BASE_URL}/api/quotes/`;
 
 const formatNaira = (amount: number) =>
@@ -44,8 +28,7 @@ type Props = {
 };
 
 export default function Estimator({ calculatorType, onCalculatorTypeChange, roofProduct, onRoofProductChange }: Props) {
-  // Aluminium rates are indicative Nigeria market budgets in NGN.
-  const [product, setProduct] = useState(Object.keys(PRODUCT_RATES)[0]);
+  const [product, setProduct] = useState(ALUMINIUM_PRODUCTS[0]);
   const [width, setWidth] = useState(1500);
   const [height, setHeight] = useState(1200);
   const [qty, setQty] = useState(4);
@@ -53,7 +36,7 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
   const [install, setInstall] = useState(true);
 
   // Roofing estimator state.
-  const [gauge, setGauge] = useState<Gauge>("0.40");
+  const [gauge, setGauge] = useState<Gauge>("0.45");
   const [grade, setGrade] = useState<Grade>("Market");
   const [roofArea, setRoofArea] = useState("100");
   const [colourCoated, setColourCoated] = useState(false);
@@ -65,38 +48,19 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
   const [submission, setSubmission] = useState<{ message: string; status: "sending" | "sent" | "error" } | null>(null);
 
   const isRail = product.includes("per m");
-  const isSlidingWindow = product === "Sliding Window";
-  const stockLength = 6;
-  const cuttingAllowance = 0.05;
-  const aluminiumEstimate = useMemo(() => {
-    const widthInMetres = width / MILLIMETRES_PER_METRE;
-    const heightInMetres = height / MILLIMETRES_PER_METRE;
-    const area = isRail ? widthInMetres * qty : widthInMetres * heightInMetres * qty;
-    const baseMaterial = area * PRODUCT_RATES[product] * FINISHES[finish].mult;
-    const wastage = baseMaterial * ALUMINIUM_WASTAGE_RATE;
-    const material = baseMaterial + wastage;
-    const installation = install ? material * 0.15 : 0;
-    const total = material + installation;
-
-    const perimeter = isSlidingWindow ? 2 * (widthInMetres + heightInMetres) : 0;
-    const profileLengthPerWindow = perimeter * (1 + cuttingAllowance);
-    const stockLengths = isSlidingWindow
-      ? Math.ceil(profileLengthPerWindow / stockLength) * qty
-      : 0;
-
-    return { area, total, baseMaterial, wastage, material, installation, perimeter, profileLengthPerWindow, stockLengths };
-  }, [product, width, height, qty, finish, install, isRail, isSlidingWindow]);
+  const aluminiumArea = (width / MILLIMETRES_PER_METRE) * (isRail ? 1 : height / MILLIMETRES_PER_METRE) * qty;
+  const aluminiumRate = ALUMINIUM_RATES[product];
+  // Rates include fitting, so supply-only orders are priced by the team.
+  const aluminiumTotal = aluminiumRate !== undefined && install
+    ? aluminiumArea * aluminiumRate * FINISHES[finish].mult
+    : undefined;
 
   const roofAreaValue = Number(roofArea);
-  const roofBaseRate = ROOFING_MARKET_RATES[gauge];
-  const roofUnitRate = roofBaseRate === undefined
-    ? undefined
-    : grade === "Caliper"
-      ? roofBaseRate * CALIPER_MULTIPLIER
-      : roofBaseRate;
+  const roofAreaValid = roofAreaValue >= 1 && roofAreaValue <= 100000;
+  const roofUnitRate = ROOFING_RATES[grade][roofProduct][gauge];
 
   const roofingEstimate = useMemo(() => {
-    if (!roofUnitRate || !Number.isFinite(roofAreaValue) || roofAreaValue <= 0) return null;
+    if (!roofUnitRate || !roofAreaValid) return null;
 
     const baseMaterial = roofAreaValue * roofUnitRate;
     const wastage = baseMaterial * ROOFING_WASTAGE_RATE;
@@ -111,7 +75,7 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
       service: total - material,
       total,
     };
-  }, [roofAreaValue, roofUnitRate]);
+  }, [roofAreaValue, roofAreaValid, roofUnitRate]);
 
   const customerLines = [
     ...(customerName.trim() ? [`Name: ${customerName.trim()}`] : []),
@@ -124,11 +88,11 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
     ...customerLines,
     `Product: ${product}`,
     ...(!isRail ? [`Dimensions per item: ${width} mm × ${height} mm`] : []),
-    `${isRail ? "Total length" : "Quantity"}: ${isRail ? `${aluminiumEstimate.area.toFixed(2)} m` : qty}`,
-    ...(!isRail ? [`Total area: ${aluminiumEstimate.area.toFixed(2)} m²`] : []),
+    `${isRail ? "Total length" : "Quantity"}: ${isRail ? `${aluminiumArea.toFixed(2)} m` : qty}`,
+    ...(!isRail ? [`Total area: ${aluminiumArea.toFixed(2)} m²`] : []),
     `Finish: ${finish}`,
     `Installation: ${install ? "Included" : "Supply only"}`,
-    `Estimated total: ${formatNaira(aluminiumEstimate.total)}`,
+    aluminiumTotal !== undefined ? `Estimated total: ${formatNaira(aluminiumTotal)}` : "Please confirm pricing.",
   ].join("\n");
 
   const roofingQuoteMessage = [
@@ -161,8 +125,8 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
           quantity: qty,
           finish,
           installation: install,
-          area_m2: Number(aluminiumEstimate.area.toFixed(2)),
-          estimated_total_ngn: Math.round(aluminiumEstimate.total),
+          area_m2: Number(aluminiumArea.toFixed(2)),
+          estimated_total_ngn: aluminiumTotal !== undefined ? Math.round(aluminiumTotal) : null,
           quote_message: aluminiumQuoteMessage,
         }
       : {
@@ -235,7 +199,7 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
         <div className="mx-auto mb-10 max-w-2xl text-center sm:mb-14">
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-(--accent)">Instant estimate</p>
           <h2 className="font-display text-3xl font-bold leading-tight text-(--ink) md:text-5xl">Price your project in seconds</h2>
-          <p className="mt-4 text-lg text-(--muted)">Choose an estimator for aluminium systems or roofing sheets. Both provide an indicative Nigeria market estimate.</p>
+          <p className="mt-4 text-lg text-(--muted)">Choose an estimator for aluminium systems or roofing sheets. Windows and most roofing sheets show a price straight away. For everything else, send your details and we will confirm the price.</p>
         </div>
 
         <div className="mb-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Choose estimator">
@@ -262,7 +226,7 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
               <div>
                 <label className="text-sm font-semibold text-slate-300">Product type</label>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {Object.keys(PRODUCT_RATES).map((item) => (
+                  {ALUMINIUM_PRODUCTS.map((item) => (
                     <button
                       key={item}
                       type="button"
@@ -326,33 +290,26 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
 
               <label className="flex cursor-pointer select-none items-center gap-3">
                 <input type="checkbox" checked={install} onChange={(event) => setInstall(event.target.checked)} className="h-5 w-5 accent-sky-500" />
-                <span className="text-slate-300">Include professional installation (+15%)</span>
+                <span className="text-slate-300">Include professional installation</span>
               </label>
             </div>
 
             <EstimateCard
               title="Estimated total"
-              total={formatNaira(aluminiumEstimate.total)}
+              total={aluminiumTotal !== undefined ? formatNaira(aluminiumTotal) : undefined}
               rows={[
                 ["Product", product],
                 ["Quantity", String(qty)],
                 ...(!isRail ? [["Dimensions per item", `${width} mm × ${height} mm`] as [string, string]] : []),
-                [isRail ? "Total length" : "Total area", `${aluminiumEstimate.area.toFixed(2)} ${isRail ? "m" : "m²"}`],
-                ["Material + finish", formatNaira(aluminiumEstimate.baseMaterial)],
-                ["Wastage allowance (10%)", formatNaira(aluminiumEstimate.wastage)],
-                ["Material incl. wastage", formatNaira(aluminiumEstimate.material)],
-                ["Installation (15%)", install ? formatNaira(aluminiumEstimate.installation) : "Excluded"],
-                ...(isSlidingWindow
-                  ? [
-                      ["Frame perimeter per window", `${aluminiumEstimate.perimeter.toFixed(2)} m`] as [string, string],
-                      ["Profile incl. 5% cutting allowance", `${aluminiumEstimate.profileLengthPerWindow.toFixed(2)} m / window`] as [string, string],
-                      ["6 m stock lengths required", String(aluminiumEstimate.stockLengths)] as [string, string],
-                    ]
-                  : []),
+                [isRail ? "Total length" : "Total area", `${aluminiumArea.toFixed(2)} ${isRail ? "m" : "m²"}`],
                 ["Finish", finish],
-                ["Installation", install ? "Included" : "Supply only"],
+                ["Installation", "Included"],
               ]}
-              note={isSlidingWindow ? "Profile length uses the outer frame perimeter plus 5% cutting allowance. Final cut planning may change material usage." : "Indicative Nigeria budget rate in NGN. The final quote depends on profile, glass, hardware, transport, VAT and site conditions."}
+              note={aluminiumTotal !== undefined
+                ? `${ESTIMATE_NOTE} Glass, profile, site conditions, transport and VAT may change it.`
+                : aluminiumRate !== undefined
+                  ? "Price on request for supply only. Send us your details and we will confirm the price."
+                  : "Price on request. Send us your details and we will confirm the price."}
               action={quoteForm}
             />
           </div>
@@ -372,7 +329,7 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
                 <legend className="text-sm font-semibold text-slate-300">Gauge / thickness</legend>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {GAUGES.map((item) => {
-                    const available = ROOFING_MARKET_RATES[item] !== undefined;
+                    const available = ROOFING_RATES[grade][roofProduct][item] !== undefined;
                     return (
                       <ChoiceButton
                         key={item}
@@ -430,11 +387,11 @@ export default function Estimator({ calculatorType, onCalculatorTypeChange, roof
                 ["Labour and service", formatNaira(roofingEstimate.service)],
               ] : []}
               note={roofingEstimate
-                ? "Indicative Nigeria market rates. Supplier prices, product, site conditions and final measurements may change the quote."
-                : roofUnitRate === undefined
-                  ? `The ${gauge} mm gauge is priced on request. Send us your details and we will confirm the price.`
-                  : "Enter a roof area greater than zero to calculate an estimate."}
-              action={roofAreaValue > 0 ? quoteForm : null}
+                ? `${ESTIMATE_NOTE} Supplier prices and site conditions may change it.`
+                : roofAreaValid
+                  ? `Price on request for ${roofProduct} ${gauge} mm, ${grade} grade. Send us your details and we will confirm the price.`
+                  : "Enter a roof area between 1 and 100,000 m²."}
+              action={roofAreaValid ? quoteForm : null}
             />
           </div>
         )}
